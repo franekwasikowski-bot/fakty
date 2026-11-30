@@ -1,0 +1,36 @@
+name: Fakty 19:00
+on:
+  schedule:
+    - cron: "0 17 * * *"   # 19:00 latem (CEST)
+    - cron: "0 18 * * *"   # 19:00 zimą (CET)
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  fakty:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: gate
+        run: python news_push.py gate
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+      - if: steps.gate.outputs.go == 'true'
+        run: python news_push.py build
+      - if: steps.gate.outputs.go == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - if: steps.gate.outputs.go == 'true'
+        uses: actions/deploy-pages@v4
+      - if: steps.gate.outputs.go == 'true'
+        run: python news_push.py notify
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
